@@ -6,18 +6,19 @@ import io.swagger.annotations.ApiParam;
 import io.swagger.annotations.ApiResponse;
 import io.swagger.annotations.ApiResponses;
 import lombok.extern.slf4j.Slf4j;
-import org.nrg.action.ClientException;
 import org.nrg.action.ServerException;
 import org.nrg.containers.jms.preferences.QueuePrefsBean;
 import org.nrg.containers.security.ContainerManagerUserAuthorization;
 import org.nrg.framework.annotations.XapiRestController;
 import org.nrg.prefs.exceptions.InvalidPreferenceName;
+import org.nrg.xapi.exceptions.XapiException;
 import org.nrg.xapi.rest.AbstractXapiRestController;
 import org.nrg.xapi.rest.AuthDelegate;
 import org.nrg.xapi.rest.XapiRequestMapping;
 import org.nrg.xdat.security.services.RoleHolder;
 import org.nrg.xdat.security.services.UserManagementServiceI;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -64,11 +65,12 @@ public class QueueSettingsRestApi extends AbstractXapiRestController {
             method = RequestMethod.POST, restrictTo = Authorizer)
     @ResponseBody
     public void setQueueSettings(@ApiParam(value = "The map of queue settings properties to be set.", required = true)
-                                 @RequestBody final Map<String, String> properties) throws ClientException, ServerException {
+                                 @RequestBody final Map<String, String> properties) throws XapiException, ServerException {
         try {
-            queuePrefsBean.setBatch(properties);
-        } catch (InvalidPreferenceName e) {
-            throw new ClientException(e.getMessage());
+            queuePrefsBean.setConcurrencyPreferences(properties);
+        } catch (IllegalArgumentException | InvalidPreferenceName e) {
+            // XNAT answers 500 to a ClientException from a XAPI controller. XapiException keeps its status.
+            throw new XapiException(HttpStatus.BAD_REQUEST, e.getMessage());
         } catch (Exception e) {
             throw new ServerException(e.getMessage());
         }
