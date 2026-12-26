@@ -5,7 +5,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.nrg.containers.model.container.auto.ServiceTask;
 import org.nrg.containers.model.kubernetes.KubernetesPodPhase;
 import org.nrg.containers.model.server.docker.Backend;
+import org.nrg.xdat.security.helpers.Users;
 import org.nrg.xft.event.persist.PersistentWorkflowI;
+import org.nrg.xft.event.persist.PersistentWorkflowUtils;
 import org.nrg.xft.security.UserI;
 import org.nrg.xnat.utils.WorkflowUtils;
 
@@ -61,6 +63,35 @@ public class ContainerUtils {
         return false;
     }
 
+    /** The status XNAT gives a failed workflow that a user has dismissed. */
+    public static final String WORKFLOW_FAILED_DISMISSED = PersistentWorkflowUtils.FAILED + " (Dismissed)";
+
+    public static boolean workflowIsDismissed(@Nullable final String status) {
+        return StringUtils.equalsIgnoreCase(StringUtils.trim(status), WORKFLOW_FAILED_DISMISSED);
+    }
+
+    /**
+     * Whether a user has dismissed the workflow: this copy says so, or the stored workflow does. A user can dismiss
+     * a failed workflow while the container service is still finalizing its container, after this copy was loaded.
+     * A dismissal is the user's last word on a workflow, so the container service must not overwrite it.
+     */
+    public static boolean workflowWasDismissed(final PersistentWorkflowI workflow) {
+        if (workflowIsDismissed(workflow.getStatus())) {
+            return true;
+        }
+        final Integer id = workflow.getWorkflowId();
+        if (id == null) {
+            return false;
+        }
+        try {
+            final PersistentWorkflowI stored = WorkflowUtils.getUniqueWorkflow(Users.getAdminUser(), id.toString());
+            return stored != null && workflowIsDismissed(stored.getStatus());
+        } catch (Exception e) {
+            log.debug("Could not re-read workflow {} to check for a dismissal.", id, e);
+            return false;
+        }
+    }
+
     public static void updateWorkflowStatus(final String workflowId, final String status, final UserI userI,
                                             @Nullable String details) {
         if (StringUtils.isBlank(workflowId)) {
@@ -84,6 +115,11 @@ public class ContainerUtils {
 
         if (workflow.getStatus() != null && workflow.getStatus().equals(status) && workflow.getDetails().equals(details)) {
             log.debug("Workflow {} status is already \"{}\"; not updating.", workflow.getWorkflowId(), status);
+            return;
+        }
+
+        if (workflowWasDismissed(workflow)) {
+            log.info("Workflow {} was dismissed by a user; not changing its status to \"{}\".", workflow.getWorkflowId(), status);
             return;
         }
 
