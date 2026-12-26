@@ -1870,6 +1870,10 @@ public class ContainerServiceImpl implements ContainerService {
      */
     private void updateWorkflow(@Nullable PersistentWorkflowI workflow, @Nonnull String status, @Nullable String details) {
         if (workflow == null) return;
+        if (ContainerUtils.workflowWasDismissed(workflow)) {
+            log.info("Workflow {} was dismissed by a user; not changing its status to \"{}\".", workflow.getWorkflowId(), status);
+            return;
+        }
         try {
             workflow.setStatus(status);
             workflow.setDetails(details);
