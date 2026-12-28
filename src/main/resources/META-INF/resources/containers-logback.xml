@@ -43,6 +43,9 @@
     <logger additivity="false" level="ERROR" name="org.nrg.containers">
         <appender-ref ref="containers"/>
     </logger>
+    <logger additivity="false" level="WARN" name="org.nrg.containers.jms.rest.QueueSettingsRestApi">
+        <appender-ref ref="containers"/>
+    </logger>
     <logger additivity="false" level="WARN" name="org.mandas">
         <appender-ref ref="spotify"/>
     </logger>

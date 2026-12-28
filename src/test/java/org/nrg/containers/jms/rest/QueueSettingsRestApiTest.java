@@ -1,21 +1,35 @@
 package org.nrg.containers.jms.rest;
 
+import org.apache.log4j.Appender;
+import org.apache.log4j.Level;
+import org.apache.log4j.Logger;
+import org.apache.log4j.spi.LoggingEvent;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.nrg.action.ClientException;
 import org.nrg.containers.jms.preferences.QueuePrefsBean;
+import org.nrg.prefs.exceptions.InvalidPreferenceName;
 import org.nrg.xdat.security.services.RoleHolder;
 import org.nrg.xdat.security.services.UserManagementServiceI;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 public class QueueSettingsRestApiTest {
     private final QueuePrefsBean prefs = mock(QueuePrefsBean.class);
@@ -27,6 +41,36 @@ public class QueueSettingsRestApiTest {
         when(prefs.getConcurrencyMaxStagingQueue()).thenReturn(20);
         when(prefs.getConcurrencyMinFinalizingQueue()).thenReturn(10);
         when(prefs.getConcurrencyMaxFinalizingQueue()).thenReturn(20);
+    }
+
+    @Test
+    public void invalidPreferenceKeepsBadRequestAndLogsOnlyNameAndStack() throws Exception {
+        final String key = "concurrencyMaxStagingQueue";
+        final InvalidPreferenceName failure = new InvalidPreferenceName("jms-queue", key);
+        when(prefs.setBatch(any())).thenThrow(failure);
+
+        final Logger logger = Logger.getLogger(QueueSettingsRestApi.class);
+        final Appender events = mock(Appender.class);
+        logger.addAppender(events);
+        try {
+            MockMvcBuilders.standaloneSetup(api).build()
+                    .perform(post("/jms_queues").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"concurrencyMaxStagingQueue\":123456789}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().string("Error [ConfigurationError]: null"));
+        } finally {
+            logger.removeAppender(events);
+        }
+
+        final ArgumentCaptor<LoggingEvent> captured = ArgumentCaptor.forClass(LoggingEvent.class);
+        verify(events).doAppend(captured.capture());
+        final LoggingEvent event = captured.getValue();
+        assertEquals(Level.WARN, event.getLevel());
+        final String message = event.getRenderedMessage();
+        assertTrue(message.contains(InvalidPreferenceName.class.getName()));
+        assertTrue(message.contains(key));
+        assertTrue(message.contains("QueueSettingsRestApi.setQueueSettings"));
+        assertFalse(message.contains("123456789"));
     }
 
     @Test

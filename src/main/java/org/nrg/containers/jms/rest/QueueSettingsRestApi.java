@@ -27,7 +27,9 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
+import java.util.Arrays;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.nrg.xdat.security.helpers.AccessLevel.Authorizer;
 
@@ -75,6 +77,12 @@ public class QueueSettingsRestApi extends AbstractXapiRestController {
         try {
             queuePrefsBean.setBatch(properties);
         } catch (InvalidPreferenceName e) {
+            // Log frames only: exception messages and nested causes can contain preference values.
+            final String key = String.valueOf(e.getPreference()).replaceAll("\\p{Cntrl}", "_");
+            final String frames = Arrays.stream(e.getStackTrace())
+                    .map(StackTraceElement::toString)
+                    .collect(Collectors.joining("\n\tat ", "\n\tat ", ""));
+            log.warn("JMS queue save rejected by {} for preference {}{}", e.getClass().getName(), key, frames);
             throw new ClientException(e.getMessage());
         } catch (Exception e) {
             throw new ServerException(e.getMessage());
