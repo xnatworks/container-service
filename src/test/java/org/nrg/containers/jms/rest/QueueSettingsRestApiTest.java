@@ -14,7 +14,9 @@ import org.nrg.xdat.security.services.UserManagementServiceI;
 import org.springframework.http.HttpStatus;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -28,22 +30,27 @@ import static org.nrg.containers.jms.preferences.QueuePrefsBean.minStagingPrefNa
 public class QueueSettingsRestApiTest {
     private static final String TOOL_ID = "jms-queue";
 
+    private final Map<String, Object> stored = new HashMap<>();
+
     private QueuePrefsBean queuePrefsBean;
     private QueueSettingsRestApi api;
 
     @BeforeEach
     public void setUp() {
-        final Map<String, Object> stored = new HashMap<>();
         stored.put(minStagingPrefName, 10);
         stored.put(maxStagingPrefName, 20);
         stored.put(minFinalizingPrefName, 10);
         stored.put(maxFinalizingPrefName, 20);
-        queuePrefsBean = new QueuePrefsBean(new FakePrefsService(TOOL_ID, stored),
+        api = createApi();
+    }
+
+    private QueueSettingsRestApi createApi() {
+        queuePrefsBean = new QueuePrefsBean(new FakePrefsService(TOOL_ID, new HashMap<>(stored)),
                                             Mockito.mock(NrgEventServiceI.class),
                                             Mockito.mock(ConfigPaths.class),
                                             Mockito.mock(OrderedProperties.class));
-        api = new QueueSettingsRestApi(queuePrefsBean, Mockito.mock(UserManagementServiceI.class),
-                                       Mockito.mock(RoleHolder.class));
+        return new QueueSettingsRestApi(queuePrefsBean, Mockito.mock(UserManagementServiceI.class),
+                                        Mockito.mock(RoleHolder.class));
     }
 
     @Test
@@ -133,6 +140,46 @@ public class QueueSettingsRestApiTest {
         assertThrows(XapiException.class, () -> api.setQueueSettings(prefs(minStagingPrefName, "22")));
         api.setQueueSettings(prefs(minStagingPrefName, "10"));
         assertThat(queuePrefsBean.getConcurrencyMinStagingQueue(), is(10));
+    }
+
+    @Test
+    public void anUnknownNameWritesNothing() {
+        final Map<String, String> request = new LinkedHashMap<>();
+        request.put(minStagingPrefName, "5");
+        request.put(maxStagingPrefName, "6");
+        request.put("concurrencyMaxStagingQueu", "7");
+        assertBadRequest(request, "concurrencyMaxStagingQueu");
+        assertUnchanged();
+    }
+
+    @Test
+    public void rejectsMissingAndTooLargeValues() {
+        assertBadRequest(prefs(minStagingPrefName, null), minStagingPrefName);
+        assertBadRequest(prefs(minStagingPrefName, " "), minStagingPrefName);
+        assertBadRequest(prefs(maxStagingPrefName, "2147483648"), maxStagingPrefName);
+        assertUnchanged();
+    }
+
+    @Test
+    public void anUnusableStoredValueHasToBeReplaced() throws Exception {
+        for (final Object unusable : new Object[]{"many", 0, null}) {
+            stored.put(minStagingPrefName, unusable);
+            stored.values().removeIf(Objects::isNull);
+            final QueueSettingsRestApi api = createApi();
+            final XapiException e = assertThrows(XapiException.class, () -> api.setQueueSettings(prefs(maxStagingPrefName, "15")));
+            assertThat(e.getStatus(), is(HttpStatus.BAD_REQUEST));
+            assertThat(e.getMessage(), containsString(minStagingPrefName));
+            assertThat(queuePrefsBean.getConcurrencyMaxStagingQueue(), is(20));
+
+            api.setQueueSettings(prefs(minStagingPrefName, "5"));
+            assertThat(queuePrefsBean.getConcurrencyMinStagingQueue(), is(5));
+        }
+    }
+
+    private void assertBadRequest(final Map<String, String> request, final String message) {
+        final XapiException e = assertThrows(XapiException.class, () -> api.setQueueSettings(request));
+        assertThat(e.getStatus(), is(HttpStatus.BAD_REQUEST));
+        assertThat(e.getMessage(), containsString(message));
     }
 
     private void assertUnchanged() {
