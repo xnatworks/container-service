@@ -6,4 +6,6 @@ In the interest of offloading work from the XNAT tomcat server and onto "shadow"
 See `WEB-INF/conf/mq-context.xml` for the XNAT default MQ configuration. You may override these properties in `xnat-conf.properties`.
 
 ## Consumer concurrency
-Concurrency settings are dynamic and can be adjusted by the site admin from the `Plugin Settings > Container Service > JMS Queue` panel.
+The site admin can change the concurrency settings in the `Plugin Settings > Container Service > JMS Queue` panel. Changes take effect when Tomcat is restarted.
+
+Each queue has a minimum and a maximum number of consumers. Both must be positive whole numbers, and the minimum can't be above the maximum.

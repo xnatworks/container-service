@@ -89,14 +89,14 @@ public class QueuePrefsBean extends EventTriggeringAbstractPreferenceBean {
      *
      * @param preferences The preferences to set, as submitted.
      *
-     * @throws IllegalArgumentException If a resulting concurrency value of a changed queue is not a positive integer,
-     *                                  or its minimum would be greater than its maximum.
-     * @throws InvalidPreferenceName    If a preference name is not known.
+     * @throws IllegalArgumentException If a preference name is not known, a resulting concurrency value of a changed
+     *                                  queue is not a positive integer, or its minimum would be greater than its maximum.
+     * @throws InvalidPreferenceName    If the preference service refuses a name when the values are stored.
      */
     public synchronized void setConcurrencyPreferences(final Map<String, String> preferences) throws InvalidPreferenceName {
         for (final String name : preferences.keySet()) {
             if (!PREFERENCE_NAMES.contains(name)) {
-                throw new InvalidPreferenceName("Unknown queue preference: " + name);
+                throw new IllegalArgumentException("Unknown queue preference: " + name);
             }
         }
         validateConcurrencyRange(preferences, "staging", minStagingPrefName, this::getConcurrencyMinStagingQueue,

@@ -148,7 +148,9 @@ public class QueueSettingsRestApiTest {
         request.put(minStagingPrefName, "5");
         request.put(maxStagingPrefName, "6");
         request.put("concurrencyMaxStagingQueu", "7");
-        assertBadRequest(request, "concurrencyMaxStagingQueu");
+        final XapiException e = assertThrows(XapiException.class, () -> api.setQueueSettings(request));
+        assertThat(e.getStatus(), is(HttpStatus.BAD_REQUEST));
+        assertThat(e.getMessage(), is("Unknown queue preference: concurrencyMaxStagingQueu"));
         assertUnchanged();
     }
 
