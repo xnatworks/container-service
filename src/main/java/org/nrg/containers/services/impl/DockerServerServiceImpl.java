@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -62,6 +63,11 @@ public class DockerServerServiceImpl implements DockerServerService {
     public void update(final DockerServer dockerServer) throws InvalidDefinitionException {
         kubernetesClientFactory.shutdown();
         dockerServerEntityService.update(fromPojo(dockerServer));
+    }
+
+    @Override
+    public void updateLastEventCheckTime(final DockerServer dockerServer, final Date lastEventCheckTime) {
+        dockerServerEntityService.updateLastEventCheckTime(dockerServer.id(), lastEventCheckTime);
     }
 
     @Nullable

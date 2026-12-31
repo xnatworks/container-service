@@ -69,6 +69,17 @@ public class DockerServerEntityRepository extends AbstractHibernateDAO<DockerSer
         super.update(dockerServerEntity);
     }
 
+    /**
+     * Stores only the check time, and only while this server is still the enabled one. Writing the whole entity back
+     * would enable a server again that another transaction is replacing at that moment, and leave two enabled.
+     */
+    public void updateLastEventCheckTime(final long serverId, final Date lastEventCheckTime) {
+        getSession().createQuery("update DockerServerEntity set lastEventCheckTime = :time where id = :id and enabled = true")
+                .setParameter("time", lastEventCheckTime)
+                .setParameter("id", serverId)
+                .executeUpdate();
+    }
+
     private void disableServer(final DockerServerEntity currentlyEnabledServer) {
         final Date now = new Date();
         currentlyEnabledServer.setEnabled(false);

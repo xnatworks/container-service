@@ -15,6 +15,7 @@
 
 ### Bugfixes
 * [CS-1057](https://github.com/NrgXnat/container-service/pull/4): Containers are no longer finalized a second time when the Kubernetes informer replays events it has already recorded, as it does after an XNAT restart for every finished pod still in the namespace (all of them when auto-cleanup is off).
+* INTERNAL-2116: Replacing the container server while the status updater was running could leave two servers enabled. Every request that needs the server then failed with "query did not return a unique result: 2" until the database was repaired by hand.
 
 ## 3.8.2
 

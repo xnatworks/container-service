@@ -10,7 +10,6 @@ import org.nrg.containers.events.model.DockerContainerEvent;
 import org.nrg.containers.events.model.ServiceTaskEvent;
 import org.nrg.containers.exceptions.ContainerException;
 import org.nrg.containers.exceptions.DockerServerException;
-import org.nrg.containers.exceptions.InvalidDefinitionException;
 import org.nrg.containers.exceptions.NoContainerServerException;
 import org.nrg.containers.exceptions.NoDockerServerException;
 import org.nrg.containers.exceptions.ServiceNotFoundException;
@@ -199,16 +198,13 @@ public class ContainerStatusUpdater implements Runnable {
                 QueueUtils.sendJmsRequest(template, ContainerEvent.QUEUE, event);
             }
 
-            dockerServerService.update(server.updateEventCheckTime(now));
+            dockerServerService.updateLastEventCheckTime(server, now);
 
             return UpdateReport.singleton(UpdateReportEntry.success());
         } catch (NoDockerServerException e) {
             log.info("Cannot search for Docker container events. No Docker server defined.");
         } catch (DockerServerException e) {
             log.error("Cannot find Docker container events.", e);
-        } catch (InvalidDefinitionException e) {
-            // This shouldn't happen
-            log.error("Invalid server configuration found on timestamp update", e);
         }
         return UpdateReport.singleton(UpdateReportEntry.failure());
     }

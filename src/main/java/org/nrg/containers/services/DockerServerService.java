@@ -4,6 +4,7 @@ import org.nrg.containers.exceptions.InvalidDefinitionException;
 import org.nrg.containers.model.server.docker.DockerServerBase.DockerServer;
 import org.nrg.framework.exceptions.NotFoundException;
 
+import java.util.Date;
 import java.util.List;
 
 public interface DockerServerService {
@@ -12,4 +13,9 @@ public interface DockerServerService {
     DockerServer getServer() throws NotFoundException;
     DockerServer setServer(DockerServer dockerServer) throws InvalidDefinitionException;
     void update(DockerServer dockerServer) throws InvalidDefinitionException;
+
+    /**
+     * Records when Docker was last asked for its events. Does nothing if the server has been replaced since.
+     */
+    void updateLastEventCheckTime(DockerServer dockerServer, Date lastEventCheckTime);
 }
